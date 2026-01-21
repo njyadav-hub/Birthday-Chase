@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Chase Game nj</title>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            height: 100vh;
+           
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+            overflow: hidden;
+            font-family: 'Poppins', sans-serif;
+            cursor: crosshair; 
+            
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+       
+        #runner-container {
+            position: absolute;
+            width: 180px; 
+            height: 180px;
+            cursor: pointer;
+            transition: top 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94), 
+                        left 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); 
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        
+        #runner-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; 
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3)); 
+            pointer-events: none;
+            transition: transform 0.2s;
+        }
+
+        #backup-char {
+            display: none;
+            font-size: 100px;
+            animation: bounce 0.5s infinite alternate;
+        }
+        @keyframes bounce { to { transform: translateY(-10px); } }
+
+        .bubble {
+            position: absolute;
+            top: -20px;
+            background: #fff;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            white-space: nowrap;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 6px;
+            border-style: solid;
+            border-color: #fff transparent transparent transparent;
+        }
+
+       
+        .card-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            width: 90%;
+            max-width: 450px;
+            z-index: 100;
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .card-wrapper.open {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(0,0,0,0.3);
+            border: 4px solid #fff;
+        }
+
+        .card h1 {
+            font-family: 'Pacifico', cursive;
+            font-size: 2.5rem;
+            color: #e73c7e;
+            margin-bottom: 10px;
+        }
+
+        .card p {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            font-size: 1rem;
+        }
+
+        .btn-close {
+            background: #e73c7e;
+            color: #fff;
+            border: none;
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(231, 60, 126, 0.4);
+        }
+        .btn-close:hover { transform: scale(1.05); }
+
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="confetti"></canvas>
+
+    <div id="runner-container">
+        <div class="bubble" id="msg-bubble">Oye! Gift chahiye? Pakad! 🎁</div>
+        
+        <img id="runner-img" 
+             src="avatar.png" 
+             alt="Birthday Boy"
+             onerror="useBackup()">
+
+        <div id="backup-char">🏃‍♂️</div>
+    </div>
+
+    <div class="card-wrapper" id="birthday-card">
+        <div class="card">
+            <h1>Happy Birthday! 🎂</h1>
+            <p>
+                <strong>Woohoo! Finally pakad hi liya!</strong> <br><br>
+                Tum bilkul aise hi apne sapno ke peeche bhagna aur unhe jeet lena. 
+                Is saal tumhari life full adventure aur khushiyon se bhari ho!
+                <br><br>
+                Stay Awesome! ❤️
+            </p>
+            <button class="btn-close" onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const runnerBox = document.getElementById('runner-container');
+        const runnerImg = document.getElementById('runner-img');
+        const backupChar = document.getElementById('backup-char');
+        const bubble = document.getElementById('msg-bubble');
+        const card = document.getElementById('birthday-card');
+        const canvas = document.getElementById('confetti');
+        const ctx = canvas.getContext('2d');
+
+       
+        let clicks = 0;
+        const requiredClicks = 10; 
+        let isCaught = false;
+
+        function useBackup() {
+            runnerImg.style.display = 'none';
+            backupChar.style.display = 'block';
+        }
+
+       
+        runnerBox.addEventListener('mouseover', () => {
+            if (!isCaught && clicks < requiredClicks) {
+                moveRunner();
+                clicks++;
+                updateBubble(clicks);
+            }
+        });
+
+       
+        runnerBox.addEventListener('click', () => {
+            if (clicks >= requiredClicks) {
+                catchRunner();
+            } else {
+                moveRunner(); 
+            }
+        });
+
+     
+        let currentX = 0;
+        function moveRunner() {
+            const maxX = window.innerWidth - 180;
+            const maxY = window.innerHeight - 180;
+            
+            const newX = Math.random() * maxX;
+            const newY = Math.random() * maxY;
+
+          
+            const direction = newX < currentX ? -1 : 1;
+       
+            runnerImg.style.transform = `scaleX(${direction})`; 
+            
+            currentX = newX;
+
+            runnerBox.style.left = newX + "px";
+            runnerBox.style.top = newY + "px";
+        }
+
+        
+        function updateBubble(count) {
+            if (count === 1) bubble.innerText = "Haha! Itna slow? 😂";
+            else if (count === 3) bubble.innerText = "Pakad nahi paoge! 😜";
+            else if (count === 5) bubble.innerText = "Thak gaye kya? 🥵";
+            else if (count === 8) bubble.innerText = "Aaja, ab nahi bhagunga! 🤥";
+            else if (count === 10) bubble.innerText = "OK OK! LE LO GIFT! 🎁";
+        }
+
+       
+        function catchRunner() {
+            isCaught = true;
+            bubble.style.display = 'none';
+            
+            runnerBox.style.transition = "0.5s";
+            runnerBox.style.transform = "scale(0) rotate(360deg)";
+
+            setTimeout(() => {
+                runnerBox.style.display = 'none';
+                card.classList.add('open');
+                startConfetti();
+            }, 500);
+        }
+
+        let particles = [];
+        const colors = ['#ff0', '#f00', '#0f0', '#00f', '#f0f', '#0ff'];
+
+        function startConfetti() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            for (let i = 0; i < 300; i++) {
+                particles.push({
+                    x: window.innerWidth / 2,
+                    y: window.innerHeight / 2,
+                    w: Math.random() * 10 + 5,
+                    h: Math.random() * 10 + 5,
+                    dx: (Math.random() - 0.5) * 20,
+                    dy: (Math.random() - 0.5) * 20,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    gravity: 0.5
+                });
+            }
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p, index) => {
+                p.x += p.dx;
+                p.y += p.dy;
+                p.dy += p.gravity;
+                p.dx *= 0.95;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+                if (p.y > canvas.height) particles.splice(index, 1);
+            });
+            if (particles.length > 0) requestAnimationFrame(animateConfetti);
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
